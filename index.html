@@ -325,26 +325,43 @@ function open(){for(const s of document.querySelectorAll('main>section'))if(s!==
 document.addEventListener('DOMContentLoaded',()=>{
   const e=id=>document.getElementById(id);
   const demo=!!document.querySelector('.demo-banner');
+  function clearError(field){
+    e(field.id+'Error')?.remove();
+    field.removeAttribute('aria-invalid');
+    const ids=(field.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&id!==field.id+'Error');
+    if(ids.length)field.setAttribute('aria-describedby',ids.join(' '));else field.removeAttribute('aria-describedby');
+  }
+  window.studioFieldError=(field,message)=>{
+    clearError(field);
+    const error=document.createElement('p');error.id=field.id+'Error';error.className='studio-field-error';error.setAttribute('role','alert');error.textContent=message;
+    field.after(error);field.setAttribute('aria-invalid','true');
+    field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),error.id].filter(Boolean).join(' '));
+    field.focus();field.scrollIntoView({block:'center'});
+  };
   for(const [formId,promptId] of [['form','prompt'],['chainform','cprompt']]){
     const form=e(formId),field=e(promptId);
+    field.addEventListener('input',()=>clearError(field));
+    field.addEventListener('invalid',()=>{if(!field.value.trim())window.studioFieldError(field,'Введите описание.')});
     form.addEventListener('submit',event=>{
       if(!field.value.trim()){
-        event.preventDefault();event.stopImmediatePropagation();
-        field.setCustomValidity(window.studioT('Введите описание.'));field.reportValidity();field.setCustomValidity('');field.focus();return;
+        event.preventDefault();event.stopImmediatePropagation();window.studioFieldError(field,'Введите описание.');return;
       }
+      clearError(field);
       if(demo&&formId==='form'&&['i2v','trellis','pixal3d'].includes(e('tool').value)&&!e('image').files.length){
-        event.preventDefault();event.stopImmediatePropagation();
-        const file=e('image');file.setCustomValidity(window.studioT('Прикрепи изображение'));file.reportValidity();file.setCustomValidity('');file.focus();
+        event.preventDefault();event.stopImmediatePropagation();window.studioFieldError(e('image'),'Прикрепи изображение');
       }
     },true);
   }
+  e('image').addEventListener('change',()=>clearError(e('image')));
+  e('tool').addEventListener('change',()=>clearError(e('image')));
+  for(const id of ['examplePrompt','clearPrompt'])e(id).addEventListener('click',()=>clearError(e('prompt')));
   if(demo){
     const pages=[...document.querySelectorAll('main>section')];
     let active=pages.find(page=>!page.hidden);
     new MutationObserver(()=>{
       const current=pages.find(page=>!page.hidden);
-      if(current!==active){active=current;e('notice').textContent=''}
+      if(current!==active){active=current;e('notice').textContent='';for(const id of ['prompt','cprompt','image'])clearError(e(id))}
     }).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden']});
   }
 });
-</script></html>
+</script><style>.studio-field-error{color:#f3b2a7;margin:6px 0 10px;font-size:13px;overflow-wrap:anywhere}[aria-invalid="true"]{border-color:#e09b8b!important}</style></html>
